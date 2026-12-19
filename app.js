@@ -3,7 +3,7 @@ import {apiUrl, desktopOrigin} from '/paje-ui/js/core/TriboOrigin.js';
 const appApi = '/api/apps/tribo-os--49ac9598b37e49078cd6efa29666c223/';
 const titles = ['hardware', 'checks', 'plan', 'authorize', 'result'];
 const storeOrigin = desktopOrigin();
-const componentNames = {nvidia: 'Driver NVIDIA', linux: 'Compatibilidade Linux', 'port:nvidia-settings': 'NVIDIA Settings'};
+const componentNames = {nvidia: 'Driver NVIDIA', 'port:nvidia-settings': 'NVIDIA Settings'};
 const states = {
   pronto: 'A Loja concluiu a instalação dos pacotes selecionados.',
   erro: 'A Loja informou erro. Consulte o progresso e o log em Drivers do FreeBSD.',
@@ -22,7 +22,7 @@ let gpuIndex = 0;
 let versionIndex = 0;
 let busy = false;
 let status = '';
-let options = {linux:false, settings:false};
+let installSettings = false;
 let installation = null;
 let installing = false;
 let storeReady = false;
@@ -35,7 +35,7 @@ function setValue(name, value) {
 const gpu = () => inventory?.cards[gpuIndex];
 const version = () => gpu()?.drivers[versionIndex];
 const canInstall = () => version()?.port === 'x11/nvidia-driver';
-const packageSelection = () => ['nvidia', ...(options.linux ? ['linux'] : []), ...(options.settings ? ['port:nvidia-settings'] : [])];
+const packageSelection = () => installSettings ? ['nvidia', 'port:nvidia-settings'] : ['nvidia'];
 
 function deviceId(card) {
   const id = card.vendor + ':' + card.device;
@@ -224,16 +224,14 @@ function render(focusHeading = true) {
       note.textContent = 'A Loja só aceita a instalação automática do ramo principal nesta versão.';
       note.hidden = false;
     }
-    for (const key of ['settings', 'linux']) {
-      const input = document.getElementById('option-' + key);
-      input.checked = options[key];
-      input.onchange = () => {
-        options[key] = input.checked;
-        installation = null;
-        furthest = 2;
-        steps[3].disabled = steps[4].disabled = true;
-      };
-    }
+    const settings = document.getElementById('option-settings');
+    settings.checked = installSettings;
+    settings.onchange = () => {
+      installSettings = settings.checked;
+      installation = null;
+      furthest = 2;
+      steps[3].disabled = steps[4].disabled = true;
+    };
   } else if (step === 3) {
     storeReady = false;
     installation = null;
@@ -242,7 +240,7 @@ function render(focusHeading = true) {
     document.getElementById('native-install').src = storeOrigin + '/loja/nvidia-install.html';
     connectionTimer = setTimeout(() => {
       document.getElementById('store-status').textContent =
-        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.13 ou mais recente.';
+        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.14 ou mais recente.';
     }, 6000);
   } else {
     setValue('installation-result', states[installation.state]);

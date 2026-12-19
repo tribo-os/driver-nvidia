@@ -292,7 +292,7 @@ class LojaTest(unittest.TestCase):
                 app.get_by_role('button', name='Escolher componentes').click()
                 expect(app.get_by_role('heading', name='Componentes da instalação')).to_be_focused()
                 app.get_by_role('checkbox', name='NVIDIA Settings').check()
-                app.get_by_role('checkbox', name='Preparar ambiente Linux').check()
+                expect(app.get_by_text('Preparar ambiente Linux')).to_have_count(0)
                 app.get_by_role('button', name='Revisar licença').click()
                 native = app.frame_locator('#native-install')
                 expect(native.get_by_role('link', name='Licença do driver NVIDIA')).to_be_visible()
@@ -305,7 +305,7 @@ class LojaTest(unittest.TestCase):
                 native.get_by_role('button', name='Instalar').click()
                 expect(app.get_by_role('heading', name='Relatório da instalação')).to_be_visible()
                 expect(app.get_by_text('595.104.02_1', exact=True)).to_be_visible()
-                self.assertEqual(self.native_selection, ['nvidia', 'linux', 'port:nvidia-settings'])
+                self.assertEqual(self.native_selection, ['nvidia', 'port:nvidia-settings'])
                 with app.expect_download() as download:
                     app.get_by_role('button', name='Baixar relatório').click()
                 text = download.value.path().read_text()
