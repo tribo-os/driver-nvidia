@@ -1,39 +1,28 @@
 # Instalador NVIDIA para Tribo OS
 
-O Instalador NVIDIA 0.1.0 ensaia o fluxo para a GeForce RTX 3060 em quatro etapas. O operador seleciona um cenário, confere as verificações, revisa o plano e gera um relatório. Os cenários incluem GPU ausente, kernel incompatível e interrupção da ativação com retorno simulado. A interface usa os tokens do Pajé.
+O Instalador NVIDIA 0.2.0 consulta as GPUs do computador com `pciconf -lv`, ferramenta nativa do FreeBSD. O módulo da Loja executa apenas essa leitura, com argumentos fixos e sem privilégios administrativos. O painel mostra o modelo, o endereço PCI, os identificadores do dispositivo e do subsistema e o kernel em execução.
 
-Esta edição é um aplicativo web estático. Todo o diagnóstico usa dados de cenário. A única gravação oferecida é o download voluntário do relatório pelo navegador.
+Para cada GPU, as versões exibidas vêm do FreeBSD Ports para amd64 e são comparadas com as listas de GPU publicadas pela NVIDIA para cada versão. A consulta usa os ramos principal, 580, 470, 390, 340 e 304. As listas das versões são obtidas automaticamente. Os identificadores do computador são comparados localmente e ficam fora das requisições públicas. Uma versão só aparece quando a tabela informa que ela suporta aquele dispositivo ou seu subsistema. As listas dos ramos são armazenadas em memória por até uma hora.
 
-## Pacote da Loja
+O resultado aponta a versão do port de referência. A disponibilidade no repositório de pacotes configurado, o suporte ao Xorg e a ABI do módulo ainda precisam ser validados antes de instalar. O operador pode revisar o plano e baixar um relatório. O painel não instala nem ativa o driver. Abra o aplicativo no desktop local do Tribo OS para acessar o inventário PCI.
+
+- [FreeBSD Handbook — NVIDIA](https://docs.freebsd.org/en/books/handbook/x11/#x-graphic-card-drivers)
+- [FreeBSD Ports — nvidia-driver](https://cgit.freebsd.org/ports/tree/x11/nvidia-driver)
+
+## Pacote
 
 ```sh
 python3 empacotar.py
 python3 empacotar.py --catalogo
 ```
 
-O primeiro comando gera o ZIP endereçado por SHA-256. O segundo imprime a ficha que vincula o ZIP ao commit que o contém. Para distribuição, a ficha entra em `tribo-os/apps/aplicativos.json`, o catálogo recebe a assinatura oficial e o registro de publicadores aponta para seu novo commit.
+O primeiro comando gera o ZIP endereçado por SHA-256. O segundo imprime a ficha do ZIP incluído no commit. O catálogo oficial e o registro de publicadores validam a distribuição pela Loja.
 
-A pasta compartilhada da VM aceita uma cópia extraída do ZIP em `freebsd-minimal/apps/app/<id>`. Use **Vincular pasta** na Loja da VM para abrir essa cópia durante o desenvolvimento.
-
-## Testes
-
-Com as dependências Python do núcleo do Tribo OS instaladas, execute a partir deste repositório.
+## Testes locais
 
 ```sh
 python3 -m unittest discover -s tests -v
-```
-
-Os testes usam temporários, uma chave de catálogo gerada para a execução e a implementação de instalação da Loja. Para exercitar também a vitrine e os quatro cenários no navegador, instale o Playwright no ambiente de teste e informe um executável Chromium compatível.
-
-```sh
 TRIBO_TEST_CHROMIUM=/usr/bin/chromium python3 -m unittest discover -s tests -v
 ```
 
-A integração local serve os arquivos reais da Loja e do aplicativo. Os downloads do catálogo e do pacote vêm da pasta temporária. O teste não usa credenciais, assinatura ou registro da distribuição.
-
-## Próximos marcos
-
-1. **VM FreeBSD sem placa dedicada.** Abrir o app pela Loja, exercitar o cenário sem GPU e conferir o relatório e a recuperação simulada. O resultado esperado é um bloqueio explícito e a sessão gráfica intacta.
-2. **RTX 3060 no equipamento de validação.** Registrar a revisão do kernel, a função PCI de vídeo e os módulos carregados. O diagnóstico inicial é somente leitura. O [FreeBSD Handbook](https://docs.freebsd.org/en/books/handbook/x11/#x-graphic-card-drivers) documenta a descoberta por `pciconf -lv` e a configuração de vídeo.
-3. **Construção do driver.** Depois dos testes do instalador, identificar uma revisão de referência e mapear separadamente a camada de kernel, o firmware e as bibliotecas de espaço de usuário. O [código aberto dos módulos NVIDIA para Linux](https://github.com/NVIDIA/open-gpu-kernel-modules) documenta a camada específica do kernel Linux e a exigência de componentes correspondentes à versão.
-4. **Ativação real.** Ensaiar recuperação por console, perda de vídeo e falha de ativação em ambiente isolado antes de habilitar instalação, mudança de configurações ou reboot pelo app.
+O segundo comando usa o Playwright para percorrer a Loja e a interface com um inventário PCI simulado. A conferência com o driver e a GPU físicos é feita separadamente no FreeBSD.

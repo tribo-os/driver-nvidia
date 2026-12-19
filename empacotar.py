@@ -9,7 +9,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parent
-FILES = ('LICENSE', 'index.html', 'app.css', 'app.js', 'icon.svg', 'produto.json', 'tribo.json')
+FILES = ('LICENSE', 'index.html', 'app.css', 'app.js', 'icon.svg', 'produto.json', 'tribo.json',
+         'paje.json', 'requirements.txt', 'servidor/hardware.py')
 
 
 def build_package():

@@ -3,15 +3,18 @@
   "uuid": "49ac9598-b37e-4907-8cd6-efa29666c223",
   "id": "tribo-os--49ac9598b37e49078cd6efa29666c223",
   "nome": "Instalador NVIDIA",
-  "versao": "0.1.0",
+  "versao": "0.2.0",
   "categoria": "Driver",
-  "descricao": "Ensaie as verificações, a instalação e a recuperação do driver NVIDIA no Tribo OS com cenários simulados, incluindo a GeForce RTX 3060.",
+  "descricao": "Identifica placas NVIDIA pelo PCI no FreeBSD, consulta versões de driver e prepara o plano de instalação.",
   "licenca": "BSD-2-Clause",
   "icone": "icon.svg",
   "entrada": "index.html",
   "tipo": "web",
-  "modulo": null,
+  "modulo": "servidor.hardware:router",
   "servicos": [],
   "dependencias": [],
-  "permissoes": []
+  "permissoes": [
+    "hardware.read",
+    "network.read"
+  ]
 }

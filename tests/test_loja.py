@@ -16,6 +16,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 import uvicorn
@@ -128,6 +129,21 @@ class LojaTest(unittest.TestCase):
                  'descricao': 'Ferramenta', 'pacotes': ['git']},
             ]}}
 
+        self.hardware_state = {'arch': 'amd64', 'kernel': '15.2-RC1', 'catalog': 'complete', 'cards': [{
+            'name': 'GeForce RTX 3060', 'slot': 'pci0:1:0:0', 'vendor': '10de', 'device': '2503',
+            'subvendor': '1043', 'subdevice': '8812', 'drivers': [
+                {'port': 'x11/nvidia-driver', 'version': '620.85.02', 'source': 'https://download.nvidia.com/'},
+                {'port': 'x11/nvidia-driver-580', 'version': '580.196.11', 'source': 'https://download.nvidia.com/'},
+            ],
+        }]}
+
+        @self.api.get(f'/api/apps/{self.ident}/hardware')
+        def hardware(request: Request):
+            return JSONResponse(self.hardware_state, headers={
+                'Access-Control-Allow-Origin': request.headers.get('Origin', ''),
+                'Access-Control-Allow-Credentials': 'true',
+            })
+
         store = Path(os.environ.get('TRIBO_TEST_STORE', APP.parent / 'loja'))
         self.api.mount('/loja', StaticFiles(directory=store, html=True))
         self.api.mount('/paje-ui', StaticFiles(directory=UI / 'paje-ui'))
@@ -151,7 +167,8 @@ class LojaTest(unittest.TestCase):
         installed = self.installed / self.ident
         self.assertTrue(installed.is_symlink())
         self.assertEqual(json.loads((installed / 'tribo.json').read_text()), self.manifest)
-        self.assertFalse((installed / 'paje.json').exists())
+        self.assertEqual(json.loads((installed / 'paje.json').read_text())['modulo'], 'servidor.hardware:router')
+        self.assertTrue((installed / 'servidor/hardware.py').is_file())
         self.assertEqual(self.client.post(endpoint + '/remover').status_code, 200)
         self.assertFalse(installed.exists())
 
@@ -191,7 +208,7 @@ class LojaTest(unittest.TestCase):
             browser = playwright.chromium.launch(executable_path=os.environ['TRIBO_TEST_CHROMIUM'])
             try:
                 context = browser.new_context(viewport={'width': 1050, 'height': 700}, color_scheme='dark')
-                context.add_init_script(f'window.__TRIBO_APP_ORIGIN__ = {json.dumps(media)};')
+                context.add_init_script(f'window.__TRIBO_APP_ORIGIN__ = {json.dumps(media)}; window.__TRIBO_DESKTOP_ORIGIN__ = {json.dumps(origin)};')
                 context.route('https://raw.githubusercontent.com/**', lambda route: route.fulfill(
                     content_type='image/svg+xml', path=APP / 'icon.svg',
                 ))
@@ -234,36 +251,28 @@ class LojaTest(unittest.TestCase):
                 errors = []
                 app.on('pageerror', lambda error: errors.append(str(error)))
 
-                choose = app.get_by_label('Cenário de teste')
-                app.get_by_role('button', name='Verificar cenário').click()
+                expect(app.get_by_label('Placa detectada')).to_be_visible()
+                expect(app.get_by_text('pci0:1:0:0', exact=True)).to_be_visible()
+                choose = app.get_by_label('Versão do driver para FreeBSD')
+                choose.select_option(label='580.196.11 · x11/nvidia-driver-580')
+                app.get_by_role('button', name='Verificar versão').click()
+                expect(app.get_by_text('580.196.11 · x11/nvidia-driver-580', exact=True)).to_be_visible()
                 app.get_by_role('button', name='Revisar plano').click()
                 expect(app.get_by_role('heading', name='Revise o plano de instalação')).to_be_focused()
                 if path := os.environ.get('TRIBO_TEST_SCREENSHOT'):
                     app.screenshot(path=path, full_page=True)
-                app.get_by_role('button', name='Simular instalação').click()
-                expect(app.get_by_role('heading', name='Ensaio concluído')).to_be_visible()
+                app.get_by_role('button', name='Gerar relatório').click()
                 with app.expect_download() as download:
                     app.get_by_role('button', name='Baixar relatório').click()
-                self.assertIn('Nenhum driver foi instalado.', download.value.path().read_text())
-                app.get_by_role('button', name='Novo ensaio').click()
+                text = download.value.path().read_text()
+                self.assertIn('580.196.11', text)
+                self.assertIn('Nenhum driver foi instalado.', text)
 
-                for scenario, message in (('semGpu', 'Ausente'), ('kernel', 'Incompatíveis')):
-                    choose.select_option(scenario)
-                    app.get_by_role('button', name='Verificar cenário').click()
-                    expect(app.get_by_text(message, exact=True)).to_be_visible()
-                    expect(app.get_by_role('button', name='Revisar plano')).to_be_hidden()
-                    expect(app.get_by_role('button', name='Plano de instalação')).to_be_disabled()
-                    app.get_by_role('button', name='Voltar').click()
-
-                choose.select_option('falha')
-                app.get_by_role('button', name='Verificar cenário').click()
-                app.get_by_role('button', name='Revisar plano').click()
-                app.get_by_role('button', name='Simular instalação').click()
-                expect(app.get_by_role('heading', name='Recuperação ensaiada')).to_be_visible()
-                expect(app.get_by_text('Interrompida no ensaio')).to_be_visible()
-                with app.expect_download() as download:
-                    app.get_by_role('button', name='Baixar relatório').click()
-                self.assertIn('Resultado: Recuperação ensaiada', download.value.path().read_text())
+                app.get_by_role('navigation', name='Etapas do assistente').get_by_role('button', name='Hardware').click()
+                self.hardware_state['cards'] = []
+                app.get_by_role('button', name='Detectar novamente').click()
+                expect(app.get_by_text('Nenhuma GPU NVIDIA foi detectada no barramento PCI.')).to_be_visible()
+                expect(app.get_by_role('button', name='Verificar versão')).to_be_disabled()
                 app.set_viewport_size({'width': 360, 'height': 740})
                 app.emulate_media(color_scheme='light')
                 expect(app.locator('html')).to_have_attribute('data-theme', 'light')
