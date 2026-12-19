@@ -40,7 +40,7 @@
         </div>
         <footer class="actions">
           <button type="button" id="back" hidden>Voltar</button>
-          <a class="button" id="report" download="tribo-nvidia-instalacao.txt" hidden>Baixar relatório</a>
+          <button type="button" id="report" hidden>Salvar em Downloads</button>
           <button type="button" class="primary" id="next" disabled>Verificar versão</button>
         </footer>
       </div>
@@ -104,8 +104,12 @@
   <template id="result">
     <h2 tabindex="-1">Relatório da instalação</h2>
     <p data-value="installation-result"></p>
-    <dl class="summary"><div><dt>Versão instalada</dt><dd data-value="installed-version"></dd></div></dl>
+    <dl class="summary">
+      <div><dt>Versão encontrada no sistema</dt><dd data-value="installed-version"></dd></div>
+      <div><dt>Compatibilidade Linux no FreeBSD</dt><dd data-value="linux-compatibility"></dd></div>
+    </dl>
     <ul class="results"></ul>
+    <p id="report-status" role="status"></p>
     <label for="report-text">Relatório e log</label>
     <textarea id="report-text" readonly spellcheck="false" rows="12"></textarea>
   </template>

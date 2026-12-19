@@ -1,6 +1,6 @@
 {
   "nome": "Instalador NVIDIA",
-  "versao": "0.3.4",
+  "versao": "0.3.5",
   "descricao": "Detecta placas NVIDIA e encaminha a instalação do driver FreeBSD pela Loja, com seleção de componentes e aceite da licença.",
   "categoria": "Driver",
   "licenca": "BSD-2-Clause"

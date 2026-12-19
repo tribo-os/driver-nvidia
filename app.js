@@ -180,30 +180,38 @@ window.addEventListener('message', event => {
   } else if (installing && Object.hasOwn(states, state)) {
     installing = false;
     const log = event.data.log;
-    installation = {state, packages: packageSelection(), actualVersion: null,
-      log: typeof log === 'string' ? log.slice(-20000) : ''};
+    installation = {
+      state, packages: packageSelection(), actualVersion: null, linuxEnable: null, reading: true,
+      hardware: [...verification().map(([label, value]) => label + ': ' + value),
+        'Endereço PCI: ' + gpu().slot, 'Fonte NVIDIA: ' + mainDriver().source],
+      filename: 'nvidia-' + new Date().toISOString().replaceAll(':', '-') + '-' + crypto.randomUUID().slice(0, 8) + '.txt',
+      log: typeof log === 'string' ? log.slice(-20000) : '',
+    };
     goTo(5);
-    if (state === 'pronto') readInstalledVersion(installation);
+    void finishReport(installation);
   }
 });
 
-async function readInstalledVersion(outcome) {
+async function finishReport(outcome) {
   try {
     const response = await fetch(apiUrl(appApi + 'pacote-instalado'), {
       credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return;
-    outcome.actualVersion = (await response.json()).version;
-    if (outcome === installation && step === 5) {
-      setValue('installed-version', installedVersion());
-      renderReport();
+    if (response.ok) {
+      const status = await response.json();
+      outcome.actualVersion = status.version;
+      outcome.linuxEnable = status.linux_enable;
     }
   } catch {
-    // The Store has reported its result. The optional version lookup can fail independently.
+    // The log can still be saved when the package or boot settings are unavailable.
   }
+  outcome.reading = false;
+  await saveReport(outcome);
 }
 
-const installedVersion = () => installation?.actualVersion || 'Sem versão confirmada pelo pkg';
+const installedVersion = outcome => outcome.actualVersion || 'Sem versão confirmada pelo pkg';
+const linuxCompatibility = outcome => ({YES: 'Habilitada (linux_enable=YES)',
+  NO: 'Desabilitada (linux_enable=NO)'})[outcome.linuxEnable] || 'Estado não confirmado';
 
 function render(focusHeading = true, keepStore = false) {
   clearTimeout(connectionTimer);
@@ -219,7 +227,6 @@ function render(focusHeading = true, keepStore = false) {
   next.hidden = step >= 3;
   next.disabled = false;
   next.textContent = ['Verificar versão', 'Escolher componentes', 'Revisar licença'][step] || '';
-  if (step !== 5) report.removeAttribute('href');
   nativePanel.hidden = !keepStore || (step !== 3 && step !== 4);
   frame.toggleAttribute('data-progress', step === 4);
   steps[4].disabled = true;
@@ -287,7 +294,6 @@ function render(focusHeading = true, keepStore = false) {
     }, 6000);
   } else if (step === 5) {
     setValue('installation-result', states[installation.state]);
-    setValue('installed-version', installedVersion());
     renderRows([
       ...verification(),
       ['Componentes solicitados', installation.packages.map(id => componentNames[id]).join(', ')],
@@ -310,23 +316,63 @@ for (const [index, button] of steps.entries()) {
 }
 back.addEventListener('click', () => goTo(step === 5 ? 2 : step - 1));
 next.addEventListener('click', () => goTo(step + 1));
-function renderReport() {
-  const text = [
+function reportText(outcome) {
+  return [
     'Instalador NVIDIA · relatório da instalação',
-    ...verification().map(([label, value]) => label + ': ' + value),
-    'Endereço PCI: ' + gpu().slot,
-    'Fonte NVIDIA: ' + mainDriver().source,
-    'Componentes solicitados: ' + installation.packages.map(id => componentNames[id]).join(', '),
-    'Resultado: ' + states[installation.state],
-    'Versão instalada: ' + installedVersion(),
+    ...outcome.hardware,
+    'Componentes solicitados: ' + outcome.packages.map(id => componentNames[id]).join(', '),
+    'Resultado: ' + states[outcome.state],
+    'Versão encontrada no sistema: ' + installedVersion(outcome),
+    'Compatibilidade Linux no FreeBSD: ' + linuxCompatibility(outcome),
     'Ativação do módulo: pendente de validação no equipamento.',
     '',
-    installation.log || 'O painel da Loja não enviou o log desta operação.',
+    outcome.log || 'O painel da Loja não enviou o log desta operação.',
     '',
   ].join('\n');
-  document.getElementById('report-text').value = text;
-  report.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
 }
+
+function renderReport() {
+  setValue('installed-version', installedVersion(installation));
+  setValue('linux-compatibility', linuxCompatibility(installation));
+  document.getElementById('report-text').value = reportText(installation);
+  report.disabled = installation.reading || installation.saving || Boolean(installation.path);
+  report.textContent = installation.path ? 'Salvo em Downloads' : 'Salvar em Downloads';
+  document.getElementById('report-status').textContent = installation.path
+    ? 'Relatório salvo em ' + installation.path
+    : installation.error || 'Preparando o relatório para salvar em Downloads…';
+}
+
+async function saveReport(outcome) {
+  if (!outcome || outcome.reading || outcome.saving || outcome.path) return;
+  const refresh = () => { if (outcome === installation && step === 5) renderReport(); };
+  outcome.saving = true;
+  outcome.error = '';
+  refresh();
+  try {
+    const bytes = new TextEncoder().encode(reportText(outcome));
+    const content_b64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+    const response = await fetch(apiUrl('/api/apps/service-workspace.files/binario'), {
+      method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({path: 'Downloads', name: outcome.filename, content_b64}),
+      signal: AbortSignal.timeout(12000),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok || typeof result.path !== 'string') {
+      throw new Error(typeof result.detail === 'string' ? result.detail : 'Falha no serviço de arquivos.');
+    }
+    outcome.path = result.path;
+  } catch (error) {
+    outcome.error = 'Não foi possível salvar em Downloads. O texto pode ser copiado ou salvo novamente.';
+    if (!(error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError)) {
+      outcome.error += ' ' + error.message;
+    }
+  } finally {
+    outcome.saving = false;
+    refresh();
+  }
+}
+
+report.addEventListener('click', () => saveReport(installation));
 
 if (window.parent === window) {
   const preferredTheme = matchMedia('(prefers-color-scheme: light)');

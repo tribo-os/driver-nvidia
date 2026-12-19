@@ -1,6 +1,6 @@
 # Instalador NVIDIA para Tribo OS
 
-O Instalador NVIDIA 0.3.4 consulta as GPUs do computador com `pciconf -lv`, ferramenta nativa do FreeBSD. O módulo da Loja executa apenas essa leitura, com argumentos fixos e sem privilégios administrativos. O painel mostra o modelo, o endereço PCI, os identificadores do dispositivo e do subsistema e o kernel em execução.
+O Instalador NVIDIA 0.3.5 consulta as GPUs do computador com `pciconf -lv`, ferramenta nativa do FreeBSD. O módulo da Loja executa apenas essa leitura, com argumentos fixos e sem privilégios administrativos. O painel mostra o modelo, o endereço PCI, os identificadores do dispositivo e do subsistema e o kernel em execução.
 
 Para cada GPU, as versões exibidas vêm do FreeBSD Ports para amd64 e são comparadas com as listas de GPU publicadas pela NVIDIA para cada versão. A consulta usa os ramos principal, 580, 470, 390, 340 e 304. As listas das versões são obtidas automaticamente. Os identificadores do computador são comparados localmente e ficam fora das requisições públicas. Uma versão só aparece quando a tabela informa que ela suporta aquele dispositivo ou seu subsistema. As listas dos ramos são armazenadas em memória por até uma hora.
 
