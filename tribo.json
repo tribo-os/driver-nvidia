@@ -3,7 +3,7 @@
   "uuid": "49ac9598-b37e-4907-8cd6-efa29666c223",
   "id": "tribo-os--49ac9598b37e49078cd6efa29666c223",
   "nome": "Instalador NVIDIA",
-  "versao": "0.3.5",
+  "versao": "0.3.6",
   "categoria": "Driver",
   "descricao": "Detecta placas NVIDIA e encaminha a instalação do driver FreeBSD pela Loja, com seleção de componentes e aceite da licença.",
   "licenca": "BSD-2-Clause",

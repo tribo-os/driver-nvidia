@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from html.parser import HTMLParser
 import platform
+from pathlib import Path
 import re
 import subprocess
 import time
@@ -172,7 +173,7 @@ def installed_driver():
     if platform.system() != 'FreeBSD':
         return {'version': None, 'linux_enable': None}
     try:
-        setting = subprocess.run(['/sbin/sysrc', '-n', 'linux_enable'],
+        setting = subprocess.run(['/usr/sbin/sysrc', '-n', 'linux_enable'],
                                  capture_output=True, text=True, timeout=2, check=True)
         value = setting.stdout.strip().upper()
         linux_enable = value if value in ('YES', 'NO') else None
@@ -186,5 +187,19 @@ def installed_driver():
     except (OSError, subprocess.SubprocessError):
         return {'version': None, 'linux_enable': linux_enable}
     version = result.stdout.strip()
-    return {'version': version if result.returncode == 0 and re.fullmatch(r'[0-9][0-9A-Za-z._,+-]{0,50}', version) else None,
-            'linux_enable': linux_enable}
+    if result.returncode != 0 or not re.fullmatch(r'[0-9][0-9A-Za-z._,+-]{0,50}', version):
+        return {'version': None, 'linux_enable': linux_enable}
+    video = 'unknown'
+    try:
+        module = subprocess.run(['/sbin/kldstat', '-q', '-n', 'nvidia.ko'], timeout=2)
+        video = 'installed'
+        if module.returncode == 0:
+            video = 'loaded'
+            server = subprocess.run(['/usr/bin/pgrep', '-x', 'Xorg'], capture_output=True, timeout=2)
+            if server.returncode == 0:
+                with Path('/tmp/saci-xorg.log').open() as log:
+                    if any(re.search(r'\bNVIDIA\(\d+\): NVIDIA GPU\b', line) for line in log):
+                        video = 'active'
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        pass
+    return {'version': version, 'linux_enable': linux_enable, 'video': video}

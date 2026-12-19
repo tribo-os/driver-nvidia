@@ -66,6 +66,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 }
 
 .detection { margin-bottom: 16px; }
+#current-driver { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 18px; }
+#current-driver h3, #current-driver p { margin: 0 0 8px; }
 .detection p, .field-note { color: var(--muted); font-size: .9rem; line-height: 1.5; }
 #hardware-fields .summary { margin-bottom: 16px; }
 

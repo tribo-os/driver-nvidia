@@ -26,6 +26,8 @@ let busy = false;
 let status = '';
 let installSettings = false;
 let installation = null;
+let installed = null;
+let readingInstalled = false;
 let installing = false;
 let storeReady = false;
 let connectionTimer;
@@ -95,6 +97,21 @@ function showHardware() {
   const cards = inventory?.cards || [];
   const card = gpu();
   const catalog = inventory?.catalog;
+  const currentDriver = document.getElementById('current-driver');
+  const refreshDriver = document.getElementById('refresh-driver');
+  const driverState = {
+    active: 'A NVIDIA está em uso nesta sessão gráfica.',
+    loaded: 'O módulo está carregado. O uso pela sessão gráfica ainda não foi confirmado.',
+    installed: 'O pacote está instalado. O módulo NVIDIA não está carregado.',
+  };
+  currentDriver.hidden = !installed?.version;
+  if (installed?.version) {
+    document.getElementById('current-driver-status').textContent =
+      installed.version + ' · ' + (driverState[installed.video] || 'O estado da sessão gráfica não foi confirmado.');
+    refreshDriver.disabled = readingInstalled;
+    refreshDriver.textContent = readingInstalled ? 'Consultando…' : 'Atualizar estado';
+  }
+  next.hidden = Boolean(installed?.version);
   const notices = {
     partial: 'A consulta a alguns ramos falhou. A lista de versões pode estar incompleta.',
     unavailable: 'O catálogo de versões está indisponível. Tente detectar novamente.',
@@ -106,7 +123,7 @@ function showHardware() {
   document.getElementById('hardware-status').textContent = status || notices[catalog] ||
     (inventory ? cards.length ? '' : 'Nenhuma GPU NVIDIA foi detectada no barramento PCI.' : '');
   document.getElementById('hardware-fields').hidden = !card;
-  next.disabled = busy || !card;
+  next.disabled = busy || readingInstalled || !card || Boolean(installed?.version);
   if (!card) return;
 
   selectOptions(cardPicker, cards.map(item => item.name + ' · ' + item.slot), gpuIndex);
@@ -192,16 +209,34 @@ window.addEventListener('message', event => {
   }
 });
 
+async function readInstalledStatus() {
+  const response = await fetch(apiUrl(appApi + 'pacote-instalado'), {
+    credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('A consulta do driver instalado falhou.');
+  return response.json();
+}
+
+async function refreshInstalledDriver() {
+  if (readingInstalled) return;
+  readingInstalled = true;
+  if (step === 0) showHardware();
+  try {
+    installed = await readInstalledStatus();
+    if (installed.version) resetProgress();
+  } catch {
+    if (installed?.version) installed.video = null;
+  } finally {
+    readingInstalled = false;
+    if (step === 0) showHardware();
+  }
+}
+
 async function finishReport(outcome) {
   try {
-    const response = await fetch(apiUrl(appApi + 'pacote-instalado'), {
-      credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000),
-    });
-    if (response.ok) {
-      const status = await response.json();
-      outcome.actualVersion = status.version;
-      outcome.linuxEnable = status.linux_enable;
-    }
+    installed = await readInstalledStatus();
+    outcome.actualVersion = installed.version;
+    outcome.linuxEnable = installed.linux_enable;
   } catch {
     // The log can still be saved when the package or boot settings are unavailable.
   }
@@ -233,6 +268,7 @@ function render(focusHeading = true, keepStore = false) {
 
   if (step === 0) {
     document.getElementById('detect').onclick = detect;
+    document.getElementById('refresh-driver').onclick = refreshInstalledDriver;
     document.getElementById('gpu').onchange = event => {
       gpuIndex = Number(event.target.value);
       selectDefaultVersion();
@@ -305,7 +341,8 @@ function render(focusHeading = true, keepStore = false) {
 }
 
 function goTo(target) {
-  if (installing || target === 4 || (target > 0 && !gpu()) || (target === 5 && !installation)) return;
+  if (installing || target === 4 || (target > 0 && !gpu()) || (target === 5 && !installation) ||
+      (target > 0 && target < 4 && installed?.version)) return;
   step = target;
   furthest = Math.max(furthest, step);
   render();
@@ -314,7 +351,7 @@ function goTo(target) {
 for (const [index, button] of steps.entries()) {
   button.addEventListener('click', () => goTo(index));
 }
-back.addEventListener('click', () => goTo(step === 5 ? 2 : step - 1));
+back.addEventListener('click', () => goTo(step === 5 ? (installed?.version ? 0 : 2) : step - 1));
 next.addEventListener('click', () => goTo(step + 1));
 function reportText(outcome) {
   return [
@@ -383,3 +420,4 @@ if (window.parent === window) {
   preferredTheme.addEventListener('change', applyTheme);
 }
 detect();
+void refreshInstalledDriver();

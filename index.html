@@ -49,6 +49,11 @@
 
   <template id="hardware">
     <h2 tabindex="-1">Hardware NVIDIA</h2>
+    <section id="current-driver" hidden aria-labelledby="current-driver-title">
+      <h3 id="current-driver-title">Driver NVIDIA instalado</h3>
+      <p id="current-driver-status" role="status"></p>
+      <button type="button" id="refresh-driver">Atualizar estado</button>
+    </section>
     <p>Identifique as placas NVIDIA deste computador e escolha o ramo do driver.</p>
     <div class="detection">
       <button type="button" id="detect">Detectar hardware</button>
