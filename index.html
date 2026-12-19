@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Instalador NVIDIA · Tribo OS</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="/paje-ui/css/tokens.css">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <img src="icon.svg" alt="" width="48" height="48">
+      <div>
+        <h1>Instalador NVIDIA</h1>
+        <p>Driver gráfico para Tribo OS</p>
+      </div>
+      <span class="mode">Modo de simulação</span>
+    </header>
+
+    <div class="wizard">
+      <nav aria-label="Etapas do assistente">
+        <ol class="steps">
+          <li><button type="button" data-step="0" aria-current="step">Hardware</button></li>
+          <li><button type="button" data-step="1" disabled>Verificações</button></li>
+          <li><button type="button" data-step="2" disabled>Plano de instalação</button></li>
+          <li><button type="button" data-step="3" disabled>Resultado</button></li>
+        </ol>
+      </nav>
+
+      <div class="workspace">
+        <div id="content"></div>
+        <footer class="actions">
+          <button type="button" id="back" hidden>Voltar</button>
+          <button type="button" id="report" hidden>Baixar relatório</button>
+          <button type="button" class="primary" id="next">Verificar cenário</button>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <template id="hardware">
+    <h2 tabindex="-1">Selecione o cenário de hardware</h2>
+    <p>Os dados deste laboratório são fictícios. O assistente ainda não consulta o hardware da máquina.</p>
+    <label for="scenario">Cenário de teste</label>
+    <select id="scenario">
+      <option value="rtx3060">GeForce RTX 3060 · fluxo completo</option>
+      <option value="semGpu">Sem GPU NVIDIA</option>
+      <option value="kernel">GeForce RTX 3060 · kernel incompatível</option>
+      <option value="falha">GeForce RTX 3060 · interrupção durante a ativação</option>
+    </select>
+    <dl class="summary">
+      <div><dt>GPU simulada</dt><dd data-value="gpu"></dd></div>
+      <div><dt>Sistema de referência</dt><dd>FreeBSD amd64</dd></div>
+      <div><dt>Ambiente</dt><dd>Tribo OS · sessão Xorg</dd></div>
+    </dl>
+  </template>
+
+  <template id="checks">
+    <h2 tabindex="-1">Verificações do cenário</h2>
+    <p>O resultado abaixo vale para os dados simulados.</p>
+    <ul class="results"></ul>
+    <p class="callout" data-value="checkResult"></p>
+  </template>
+
+  <template id="plan">
+    <h2 tabindex="-1">Revise o plano de instalação</h2>
+    <p>O ensaio passa pelas etapas abaixo sem executar comandos no sistema.</p>
+    <ol class="plan">
+      <li><strong>Preparar recuperação</strong><span>Registrar a configuração de vídeo anterior e a rota de retorno pelo console.</span></li>
+      <li><strong>Preparar o pacote</strong><span>Validar a versão do pacote frente ao kernel e separar os arquivos antes da ativação.</span></li>
+      <li><strong>Ensaiar a ativação</strong><span>Simular o carregamento e a recuperação se a ativação for interrompida.</span></li>
+      <li><strong>Conferir a sessão gráfica</strong><span>Prever a validação do Xorg, do Firefox e da saída de vídeo após a ativação.</span></li>
+    </ol>
+  </template>
+
+  <template id="result">
+    <h2 tabindex="-1" data-value="resultTitle"></h2>
+    <p>Nenhum driver foi instalado. As etapas do relatório descrevem somente o ensaio.</p>
+    <ul class="results"></ul>
+  </template>
+</body>
+</html>

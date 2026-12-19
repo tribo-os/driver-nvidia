@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "uuid": "49ac9598-b37e-4907-8cd6-efa29666c223",
+  "id": "tribo-os--49ac9598b37e49078cd6efa29666c223",
+  "nome": "Instalador NVIDIA",
+  "versao": "0.1.0",
+  "categoria": "Sistema",
+  "descricao": "Ensaie as verificações, a instalação e a recuperação do driver NVIDIA no Tribo OS com cenários simulados, incluindo a GeForce RTX 3060.",
+  "licenca": "BSD-2-Clause",
+  "icone": "icon.svg",
+  "entrada": "index.html",
+  "tipo": "web",
+  "modulo": null,
+  "servicos": [],
+  "dependencias": [],
+  "permissoes": []
+}
