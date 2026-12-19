@@ -2,6 +2,6 @@
   "nome": "Instalador NVIDIA",
   "versao": "0.1.0",
   "descricao": "Ensaie as verificações, a instalação e a recuperação do driver NVIDIA no Tribo OS com cenários simulados, incluindo a GeForce RTX 3060.",
-  "categoria": "Sistema",
+  "categoria": "Driver",
   "licenca": "BSD-2-Clause"
 }

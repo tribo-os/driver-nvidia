@@ -116,9 +116,20 @@ class LojaTest(unittest.TestCase):
 
         @self.api.get('/api/loja/nativos')
         def native_apps():
-            return []
+            return [{'id': 'firefox', 'nome': 'Firefox', 'descricao': 'Navegador',
+                     'pacote': 'firefox', 'instalado': False}]
 
-        self.api.mount('/loja', StaticFiles(directory=APP.parent / 'loja', html=True))
+        @self.api.get('/api/loja')
+        def components():
+            return {'estado': {}, 'pacotes_instalados': [], 'catalogo': {'componentes': [
+                {'id': 'nvidia', 'nome': 'Driver NVIDIA do FreeBSD', 'categoria': 'drivers',
+                 'descricao': 'Pacote de vídeo', 'pacotes': ['nvidia-driver']},
+                {'id': 'git', 'nome': 'Git para desenvolvimento', 'categoria': 'desenvolvimento',
+                 'descricao': 'Ferramenta', 'pacotes': ['git']},
+            ]}}
+
+        store = Path(os.environ.get('TRIBO_TEST_STORE', APP.parent / 'loja'))
+        self.api.mount('/loja', StaticFiles(directory=store, html=True))
         self.api.mount('/paje-ui', StaticFiles(directory=UI / 'paje-ui'))
         self.api.mount('/app/paje', StaticFiles(directory=UI / 'app/paje'))
 
@@ -185,10 +196,38 @@ class LojaTest(unittest.TestCase):
                     content_type='image/svg+xml', path=APP / 'icon.svg',
                 ))
                 store = context.new_page()
-                store.goto(origin + '/loja/index.html')
-                store.get_by_role('searchbox', name='Buscar aplicativos').fill('Instalador NVIDIA')
-                store.get_by_role('button', name='Instalador NVIDIA').click()
+                with store.expect_response(lambda response: response.url.endswith('/apps/sincronizar')):
+                    store.goto(origin + '/loja/index.html')
+                nav = store.get_by_role('navigation', name='Seções da loja')
+                self.assertEqual(nav.get_by_role('button').all_text_contents(), [
+                    'Explorar', 'Não instalados', 'Instalados', 'Ports do FreeBSD', 'Componentes', 'Drivers',
+                ])
+                driver = store.get_by_role('button', name='Instalador NVIDIA')
+                firefox = store.get_by_role('button', name='Firefox')
+                for tab in ('Explorar', 'Não instalados'):
+                    nav.get_by_role('button', name=tab, exact=True).click()
+                    expect(firefox).to_be_visible()
+                    expect(driver).to_have_count(0)
+                nav.get_by_role('button', name='Componentes', exact=True).click()
+                component_frame = store.frame_locator('#components')
+                expect(component_frame.get_by_text('Git para desenvolvimento')).to_be_visible()
+                expect(component_frame.get_by_text('Driver NVIDIA do FreeBSD')).to_have_count(0)
+                nav.get_by_role('button', name='Drivers', exact=True).click()
+                expect(driver).to_be_visible()
+                expect(firefox).to_have_count(0)
+                if path := os.environ.get('TRIBO_TEST_DRIVERS_SCREENSHOT'):
+                    store.screenshot(path=path, full_page=True)
+                store.get_by_role('button', name='Drivers do FreeBSD', exact=True).click()
+                expect(component_frame.get_by_text('Driver NVIDIA do FreeBSD')).to_be_visible()
+                expect(component_frame.get_by_text('Git para desenvolvimento')).to_have_count(0)
+                store.get_by_role('button', name='Voltar aos drivers da Loja', exact=True).click()
+                driver.click()
                 store.get_by_role('button', name='Instalar do Git').click()
+                expect(store.get_by_role('button', name='Abrir', exact=True)).to_be_visible()
+                nav.get_by_role('button', name='Instalados', exact=True).click()
+                expect(driver).to_have_count(0)
+                nav.get_by_role('button', name='Drivers', exact=True).click()
+                driver.click()
                 with store.expect_popup() as popup:
                     store.get_by_role('button', name='Abrir', exact=True).click()
                 app = popup.value
