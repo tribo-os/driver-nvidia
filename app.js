@@ -105,6 +105,7 @@ function showHardware() {
     installed: 'O pacote está instalado. O módulo NVIDIA não está carregado.',
   };
   currentDriver.hidden = !installed?.version;
+  document.querySelector('.detection').hidden = Boolean(installed?.version);
   if (installed?.version) {
     document.getElementById('current-driver-status').textContent =
       installed.version + ' · ' + (driverState[installed.video] || 'O estado da sessão gráfica não foi confirmado.');
@@ -122,7 +123,7 @@ function showHardware() {
   detect.textContent = busy ? 'Detectando…' : inventory || status ? 'Detectar novamente' : 'Detectar hardware';
   document.getElementById('hardware-status').textContent = status || notices[catalog] ||
     (inventory ? cards.length ? '' : 'Nenhuma GPU NVIDIA foi detectada no barramento PCI.' : '');
-  document.getElementById('hardware-fields').hidden = !card;
+  document.getElementById('hardware-fields').hidden = !card || Boolean(installed?.version);
   next.disabled = busy || readingInstalled || !card || Boolean(installed?.version);
   if (!card) return;
 
@@ -419,5 +420,6 @@ if (window.parent === window) {
   applyTheme(preferredTheme);
   preferredTheme.addEventListener('change', applyTheme);
 }
-detect();
-void refreshInstalledDriver();
+render(false);
+await refreshInstalledDriver();
+if (!installed?.version) void detect();
