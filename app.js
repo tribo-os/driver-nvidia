@@ -34,8 +34,12 @@ function setValue(name, value) {
 
 const gpu = () => inventory?.cards[gpuIndex];
 const version = () => gpu()?.drivers[versionIndex];
-const canInstall = () => version()?.port === 'x11/nvidia-driver';
+const mainDriver = () => gpu()?.drivers.find(item => item.port === 'x11/nvidia-driver');
 const packageSelection = () => installSettings ? ['nvidia', 'port:nvidia-settings'] : ['nvidia'];
+
+function selectDefaultVersion() {
+  versionIndex = Math.max(0, gpu()?.drivers.indexOf(mainDriver()) ?? 0);
+}
 
 function deviceId(card) {
   const id = card.vendor + ':' + card.device;
@@ -43,11 +47,13 @@ function deviceId(card) {
 }
 
 function verification() {
+  const reference = version();
   return [
     ['Placa NVIDIA', gpu().name + ' · ' + deviceId(gpu())],
-    ['Versão de referência do Port', version().version + ' · ' + version().port],
+    ['Versão de referência do Port', reference ? reference.version + ' · ' + reference.port : 'Indisponível'],
     ['Kernel detectado', inventory.kernel + ' · ' + inventory.arch],
-    ['Compatibilidade PCI', 'Confirmada na lista da NVIDIA para a versão escolhida'],
+    ['Compatibilidade PCI do ramo instalado pela Loja', mainDriver()
+      ? 'Confirmada na lista da NVIDIA' : 'Ainda não confirmada', !mainDriver()],
     ['Pacote e ABI do kernel', 'A verificar antes de instalar', true],
     ['Plano de recuperação', 'A definir antes de ativar o módulo', true],
   ];
@@ -98,7 +104,7 @@ function showHardware() {
   document.getElementById('hardware-status').textContent = status || notices[catalog] ||
     (inventory ? cards.length ? '' : 'Nenhuma GPU NVIDIA foi detectada no barramento PCI.' : '');
   document.getElementById('hardware-fields').hidden = !card;
-  next.disabled = busy || !version();
+  next.disabled = busy || !card;
   if (!card) return;
 
   selectOptions(cardPicker, cards.map(item => item.name + ' · ' + item.slot), gpuIndex);
@@ -128,7 +134,7 @@ async function detect() {
       ? data.detail : 'A consulta do hardware falhou. Abra a versão instalada pela Loja e tente novamente.');
     inventory = data;
     gpuIndex = 0;
-    versionIndex = 0;
+    selectDefaultVersion();
     status = '';
   } catch (error) {
     status = error instanceof TypeError || error instanceof DOMException
@@ -212,7 +218,7 @@ function render(focusHeading = true) {
     document.getElementById('detect').onclick = detect;
     document.getElementById('gpu').onchange = event => {
       gpuIndex = Number(event.target.value);
-      versionIndex = 0;
+      selectDefaultVersion();
       resetProgress();
       showHardware();
     };
@@ -226,11 +232,13 @@ function render(focusHeading = true) {
     renderRows(verification());
     setValue('checkResult', 'Escolha os componentes antes de autorizar a instalação pela Loja.');
   } else if (step === 2) {
-    setValue('chosen', gpu().name + ' · ' + version().port + ' ' + version().version);
-    next.disabled = !canInstall();
-    if (!canInstall()) {
+    const driver = mainDriver();
+    setValue('chosen', driver ? gpu().name + ' · ' + driver.port : gpu().name);
+    if (!driver || version() !== driver) {
       const note = content.querySelector('[data-value="branch-note"]');
-      note.textContent = 'A Loja só aceita a instalação automática do ramo principal nesta versão.';
+      note.textContent = driver
+        ? 'A versão selecionada em Hardware é uma referência. A Loja instala o ramo principal disponível no repositório.'
+        : 'Você pode consultar a licença. A instalação depende da confirmação de compatibilidade do ramo principal com esta placa.';
       note.hidden = false;
     }
     const settings = document.getElementById('option-settings');
@@ -246,6 +254,17 @@ function render(focusHeading = true) {
     installation = null;
     furthest = 3;
     steps[4].disabled = true;
+    if (!mainDriver()) {
+      document.getElementById('store-status').textContent = 'A lista da NVIDIA ainda não confirmou o ramo principal para esta placa.';
+      document.getElementById('installation-guide').hidden = true;
+      document.getElementById('license-review').hidden = false;
+      document.getElementById('retry-hardware').onclick = () => {
+        goTo(0);
+        detect();
+      };
+      if (focusHeading) content.querySelector('h2').focus();
+      return;
+    }
     document.getElementById('native-install').src = storeOrigin + '/loja/nvidia-install.html';
     connectionTimer = setTimeout(() => {
       document.getElementById('store-status').textContent =
@@ -265,7 +284,7 @@ function render(focusHeading = true) {
 }
 
 function goTo(target) {
-  if (installing || (target === 3 && !canInstall()) || (target === 4 && !installation)) return;
+  if (installing || (target > 0 && !gpu()) || (target === 4 && !installation)) return;
   step = target;
   furthest = Math.max(furthest, step);
   render();
@@ -281,7 +300,7 @@ function renderReport() {
     'Instalador NVIDIA · relatório da instalação',
     ...verification().map(([label, value]) => label + ': ' + value),
     'Endereço PCI: ' + gpu().slot,
-    'Fonte NVIDIA: ' + version().source,
+    'Fonte NVIDIA: ' + mainDriver().source,
     'Componentes solicitados: ' + installation.packages.map(id => componentNames[id]).join(', '),
     'Resultado: ' + states[installation.state],
     'Versão instalada: ' + installedVersion(),

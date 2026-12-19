@@ -1,6 +1,6 @@
 {
   "modulo": "servidor.hardware:router",
   "nome": "Instalador NVIDIA",
-  "versao": "0.3.2",
+  "versao": "0.3.3",
   "icone": "icon.svg"
 }
