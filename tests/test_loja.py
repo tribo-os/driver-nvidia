@@ -120,13 +120,30 @@ class LojaTest(unittest.TestCase):
             return [{'id': 'firefox', 'nome': 'Firefox', 'descricao': 'Navegador',
                      'pacote': 'firefox', 'instalado': False}]
 
+        self.native_selection = None
+        self.native_licensed_calls = 0
+
+        @self.api.post('/api/loja/instalar', status_code=202)
+        def native_install(value: dict):
+            self.native_licensed_calls += 1
+            assert value['senha'] == 'senha-para-teste'
+            self.native_selection = value['componentes']
+            return {'iniciado': True}
+
+        @self.api.get('/api/loja/ports/nvidia-settings')
+        def settings_package():
+            return {'id': 'nvidia-settings'}
+
         @self.api.get('/api/loja')
         def components():
-            return {'estado': {}, 'pacotes_instalados': [], 'catalogo': {'componentes': [
+            state = {'fase':'pronto', 'componentes':self.native_selection} if self.native_selection else {}
+            return {'estado': state, 'pacotes_instalados': [], 'catalogo': {'componentes': [
                 {'id': 'nvidia', 'nome': 'Driver NVIDIA do FreeBSD', 'categoria': 'drivers',
                  'descricao': 'Pacote de vídeo', 'pacotes': ['nvidia-driver']},
                 {'id': 'git', 'nome': 'Git para desenvolvimento', 'categoria': 'desenvolvimento',
                  'descricao': 'Ferramenta', 'pacotes': ['git']},
+                {'id': 'linux', 'nome': 'Compatibilidade Linux', 'categoria': 'compatibilidade',
+                 'descricao': 'Ambiente Linux', 'pacotes': ['linux_base-rl9']},
             ]}}
 
         self.hardware_state = {'arch': 'amd64', 'kernel': '15.2-RC1', 'catalog': 'complete', 'cards': [{
@@ -140,6 +157,13 @@ class LojaTest(unittest.TestCase):
         @self.api.get(f'/api/apps/{self.ident}/hardware')
         def hardware(request: Request):
             return JSONResponse(self.hardware_state, headers={
+                'Access-Control-Allow-Origin': request.headers.get('Origin', ''),
+                'Access-Control-Allow-Credentials': 'true',
+            })
+
+        @self.api.get(f'/api/apps/{self.ident}/pacote-instalado')
+        def actual_version(request: Request):
+            return JSONResponse({'version': '595.104.02_1'}, headers={
                 'Access-Control-Allow-Origin': request.headers.get('Origin', ''),
                 'Access-Control-Allow-Credentials': 'true',
             })
@@ -257,16 +281,38 @@ class LojaTest(unittest.TestCase):
                 choose.select_option(label='580.196.11 · x11/nvidia-driver-580')
                 app.get_by_role('button', name='Verificar versão').click()
                 expect(app.get_by_text('580.196.11 · x11/nvidia-driver-580', exact=True)).to_be_visible()
-                app.get_by_role('button', name='Revisar plano').click()
-                expect(app.get_by_role('heading', name='Revise o plano de instalação')).to_be_focused()
-                if path := os.environ.get('TRIBO_TEST_SCREENSHOT'):
-                    app.screenshot(path=path, full_page=True)
-                app.get_by_role('button', name='Gerar relatório').click()
+                app.get_by_role('button', name='Escolher componentes').click()
+                expect(app.get_by_role('button', name='Revisar licença')).to_be_disabled()
+                expect(app.get_by_role('checkbox', name='CUDA Toolkit', exact=True)).to_be_disabled()
+                expect(app.get_by_role('checkbox', name='PyTorch com CUDA')).to_be_disabled()
+
+                app.get_by_role('navigation', name='Etapas do assistente').get_by_role('button', name='Hardware').click()
+                choose.select_option(label='620.85.02 · x11/nvidia-driver')
+                app.get_by_role('button', name='Verificar versão').click()
+                app.get_by_role('button', name='Escolher componentes').click()
+                expect(app.get_by_role('heading', name='Componentes da instalação')).to_be_focused()
+                app.get_by_role('checkbox', name='NVIDIA Settings').check()
+                app.get_by_role('checkbox', name='Preparar ambiente Linux').check()
+                app.get_by_role('button', name='Revisar licença').click()
+                native = app.frame_locator('#native-install')
+                expect(native.get_by_role('link', name='Licença do driver NVIDIA')).to_be_visible()
+                expect(native.get_by_role('button', name='Instalar')).to_be_disabled()
+                expect(app.get_by_role('navigation', name='Etapas do assistente').get_by_role('button', name='Relatório')).to_be_disabled()
+                native.get_by_label('Senha da conta administradora do Tribo OS').fill('senha-para-teste')
+                expect(native.get_by_role('button', name='Instalar')).to_be_disabled()
+                self.assertEqual(self.native_licensed_calls, 0)
+                native.get_by_label('Li e aceito a licença do driver NVIDIA.').check()
+                native.get_by_role('button', name='Instalar').click()
+                expect(app.get_by_role('heading', name='Relatório da instalação')).to_be_visible()
+                expect(app.get_by_text('595.104.02_1', exact=True)).to_be_visible()
+                self.assertEqual(self.native_selection, ['nvidia', 'linux', 'port:nvidia-settings'])
                 with app.expect_download() as download:
                     app.get_by_role('button', name='Baixar relatório').click()
                 text = download.value.path().read_text()
-                self.assertIn('580.196.11', text)
-                self.assertIn('Nenhum driver foi instalado.', text)
+                self.assertIn('620.85.02', text)
+                self.assertIn('595.104.02_1', text)
+                self.assertIn('concluiu a instalação dos pacotes selecionados', text)
+                self.assertNotIn('senha-para-teste', text)
 
                 app.get_by_role('navigation', name='Etapas do assistente').get_by_role('button', name='Hardware').click()
                 self.hardware_state['cards'] = []

@@ -164,3 +164,19 @@ def hardware():
             card['drivers'] = []
         data = {'cards': cards, 'catalog': 'architecture' if cards else 'not_needed'}
     return {**data, 'kernel': platform.release(), 'arch': architecture}
+
+
+
+@router.get('/pacote-instalado')
+def installed_driver():
+    if platform.system() != 'FreeBSD':
+        return {'version': None}
+    try:
+        result = subprocess.run(
+            ['/usr/local/sbin/pkg', 'query', '%v', 'nvidia-driver'],
+            capture_output=True, text=True, timeout=4,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {'version': None}
+    version = result.stdout.strip()
+    return {'version': version if result.returncode == 0 and re.fullmatch(r'[0-9][0-9A-Za-z._,+-]{0,50}', version) else None}

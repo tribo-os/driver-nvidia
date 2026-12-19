@@ -18,7 +18,7 @@
         <h1>Instalador NVIDIA</h1>
         <p>Driver gráfico para Tribo OS</p>
       </div>
-      <span class="mode">Diagnóstico e planejamento</span>
+      <span class="mode">Driver para FreeBSD</span>
     </header>
 
     <div class="wizard">
@@ -26,8 +26,9 @@
         <ol class="steps">
           <li><button type="button" data-step="0" aria-current="step">Hardware</button></li>
           <li><button type="button" data-step="1" disabled>Verificações</button></li>
-          <li><button type="button" data-step="2" disabled>Plano de instalação</button></li>
-          <li><button type="button" data-step="3" disabled>Relatório</button></li>
+          <li><button type="button" data-step="2" disabled>Componentes</button></li>
+          <li><button type="button" data-step="3" disabled>Licença e instalação</button></li>
+          <li><button type="button" data-step="4" disabled>Relatório</button></li>
         </ol>
       </nav>
 
@@ -44,7 +45,7 @@
 
   <template id="hardware">
     <h2 tabindex="-1">Hardware NVIDIA</h2>
-    <p>Identifique as placas NVIDIA deste computador e escolha uma versão para o plano.</p>
+    <p>Identifique as placas NVIDIA deste computador e escolha o ramo do driver.</p>
     <div class="detection">
       <button type="button" id="detect">Detectar hardware</button>
       <p role="status" id="hardware-status"></p>
@@ -59,7 +60,7 @@
       </dl>
       <label for="driver">Versão do driver para FreeBSD</label>
       <select id="driver" aria-describedby="driver-note"></select>
-      <p class="field-note" id="driver-note">A lista indica compatibilidade PCI publicada. A disponibilidade do pacote e a compatibilidade com o kernel local serão verificadas na etapa de instalação.</p>
+      <p class="field-note" id="driver-note">A lista indica compatibilidade PCI publicada. A Loja instala o ramo principal pelo repositório FreeBSD configurado. As versões de outros ramos aparecem como referência.</p>
     </div>
   </template>
 
@@ -71,19 +72,29 @@
   </template>
 
   <template id="plan">
-    <h2 tabindex="-1">Revise o plano de instalação</h2>
+    <h2 tabindex="-1">Componentes da instalação</h2>
     <p><strong data-value="chosen"></strong></p>
-    <ol class="plan">
-      <li><strong>Preparar recuperação</strong><span>Registrar a configuração de vídeo anterior e a rota de retorno pelo console.</span></li>
-      <li><strong>Preparar o pacote</strong><span>Validar a versão do pacote frente ao kernel e separar os arquivos antes da ativação.</span></li>
-      <li><strong>Planejar a ativação</strong><span>Definir o carregamento do módulo e o retorno em caso de falha.</span></li>
-      <li><strong>Conferir a sessão gráfica</strong><span>Prever a validação do Xorg, do Firefox e da saída de vídeo após a ativação.</span></li>
-    </ol>
+    <ul class="component-list">
+      <li><strong>Driver NVIDIA para FreeBSD</strong><span>Pacote obrigatório do ramo principal. O repositório configurado determina a versão a baixar.</span></li>
+      <li><label><input type="checkbox" id="option-settings"> NVIDIA Settings</label><span>Painel de configuração gráfica e diagnóstico.</span></li>
+      <li><label><input type="checkbox" id="option-linux"> Preparar ambiente Linux</label><span>A Loja instala a base Linux e ativa o Linuxulator. É uma preparação para testar aplicativos CUDA de Linux.</span></li>
+      <li><label><input type="checkbox" disabled> CUDA Toolkit</label><span>Requer um ambiente Linux compatível e a validação das bibliotecas NVIDIA para o mesmo ramo do driver.</span></li>
+      <li><label><input type="checkbox" disabled> PyTorch com CUDA</label><span>Requer o ambiente CUDA validado. O pacote nativo FreeBSD usa CPU.</span></li>
+    </ul>
+    <p class="callout" data-value="branch-note" hidden></p>
+  </template>
+
+  <template id="authorize">
+    <h2 tabindex="-1">Licença e instalação</h2>
+    <p>Confira a licença e autorize a instalação no painel da Loja. A ativação do módulo gráfico será feita separadamente.</p>
+    <p id="store-status" role="status">Conectando à Loja…</p>
+    <iframe id="native-install" title="Autorização de instalação pela Loja" hidden></iframe>
   </template>
 
   <template id="result">
-    <h2 tabindex="-1">Relatório de preparação</h2>
-    <p>O relatório registra o hardware detectado e a versão escolhida. A instalação do driver ainda aguarda implementação.</p>
+    <h2 tabindex="-1">Relatório da instalação</h2>
+    <p data-value="installation-result"></p>
+    <dl class="summary"><div><dt>Versão instalada</dt><dd data-value="installed-version"></dd></div></dl>
     <ul class="results"></ul>
   </template>
 </body>
