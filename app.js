@@ -6,7 +6,7 @@ const storeOrigin = desktopOrigin();
 const componentNames = {nvidia: 'Driver NVIDIA', 'port:nvidia-settings': 'NVIDIA Settings'};
 const states = {
   pronto: 'A Loja concluiu a instalação dos pacotes selecionados.',
-  erro: 'A Loja informou erro. Consulte o progresso e o log em Drivers do FreeBSD.',
+  erro: 'A Loja informou erro. Consulte o log no relatório.',
   interrompido: 'A instalação foi interrompida. Confira os pacotes antes de repetir.',
 };
 const steps = [...document.querySelectorAll('[data-step]')];
@@ -155,13 +155,20 @@ window.addEventListener('message', event => {
       type: 'tribo:nvidia-selection', components: packageSelection(),
       theme: document.documentElement.dataset.theme,
     }, storeOrigin);
-  } else if (state === 'busy' || state === 'idle') {
-    installing = state === 'busy';
+  } else if (state === 'busy' || state === 'idle' || state === 'progress') {
+    installing = state !== 'idle';
     back.disabled = installing;
     steps.forEach((button, index) => { button.disabled = installing || index > furthest; });
+    if (state === 'progress') {
+      document.getElementById('installation-heading').textContent = 'Progresso da instalação';
+      document.getElementById('installation-guide').hidden = true;
+      frame.dataset.progress = '';
+    }
   } else if (installing && Object.hasOwn(states, state)) {
     installing = false;
-    installation = {state, packages: packageSelection(), actualVersion: null};
+    const log = event.data.log;
+    installation = {state, packages: packageSelection(), actualVersion: null,
+      log: typeof log === 'string' ? log.slice(-20000) : ''};
     goTo(4);
     if (state === 'pronto') readInstalledVersion(installation);
   }
@@ -176,6 +183,7 @@ async function readInstalledVersion(outcome) {
     outcome.actualVersion = (await response.json()).version;
     if (outcome === installation && step === 4) {
       setValue('installed-version', installedVersion());
+      renderReport();
     }
   } catch {
     // The Store has reported its result. The optional version lookup can fail independently.
@@ -198,6 +206,7 @@ function render(focusHeading = true) {
   next.hidden = step >= 3;
   next.disabled = false;
   next.textContent = ['Verificar versão', 'Escolher componentes', 'Revisar licença'][step] || '';
+  if (step !== 4) report.removeAttribute('href');
 
   if (step === 0) {
     document.getElementById('detect').onclick = detect;
@@ -240,7 +249,7 @@ function render(focusHeading = true) {
     document.getElementById('native-install').src = storeOrigin + '/loja/nvidia-install.html';
     connectionTimer = setTimeout(() => {
       document.getElementById('store-status').textContent =
-        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.14 ou mais recente.';
+        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.15 ou mais recente.';
     }, 6000);
   } else {
     setValue('installation-result', states[installation.state]);
@@ -250,6 +259,7 @@ function render(focusHeading = true) {
       ['Componentes solicitados', installation.packages.map(id => componentNames[id]).join(', ')],
       ['Ativação do módulo', 'Pendente de validação no equipamento', true],
     ]);
+    renderReport();
   }
   if (focusHeading) content.querySelector('h2').focus();
 }
@@ -266,7 +276,7 @@ for (const [index, button] of steps.entries()) {
 }
 back.addEventListener('click', () => goTo(step - 1));
 next.addEventListener('click', () => goTo(step + 1));
-report.addEventListener('click', () => {
+function renderReport() {
   const text = [
     'Instalador NVIDIA · relatório da instalação',
     ...verification().map(([label, value]) => label + ': ' + value),
@@ -277,14 +287,12 @@ report.addEventListener('click', () => {
     'Versão instalada: ' + installedVersion(),
     'Ativação do módulo: pendente de validação no equipamento.',
     '',
+    installation.log || 'O painel da Loja não enviou o log desta operação.',
+    '',
   ].join('\n');
-  const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'tribo-nvidia-instalacao.txt';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+  document.getElementById('report-text').value = text;
+  report.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+}
 
 if (window.parent === window) {
   const preferredTheme = matchMedia('(prefers-color-scheme: light)');

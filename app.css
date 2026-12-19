@@ -38,9 +38,10 @@ nav { padding: 20px 12px; border-inline-end: 1px solid var(--border); }
 h2 { margin: 0 0 8px; font-size: clamp(1.24rem, 2.7vw, 1.55rem); line-height: 1.22; }
 #content > p { margin: 0 0 22px; color: var(--muted); line-height: 1.55; }
 label { display: block; margin-bottom: 8px; font-weight: 600; }
-select, button { font: inherit; color: inherit; border-radius: 8px; border: 1px solid var(--border); }
+select, button, .button { font: inherit; color: inherit; border-radius: 8px; border: 1px solid var(--border); }
 select { width: 100%; padding: 10px; background: var(--paje-color-bg, #121212); }
-button { padding: 8px 12px; background: var(--paje-color-bg, #121212); cursor: pointer; }
+button, .button { padding: 8px 12px; background: var(--paje-color-bg, #121212); cursor: pointer; }
+.button { text-decoration: none; }
 button:disabled { cursor: default; color: var(--muted); }
 button:not(:disabled):hover { border-color: var(--accent); }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -72,3 +73,5 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .component-list label { margin-bottom: 0; }
 .component-list input { margin: 0 6px 0 0; accent-color: var(--accent); }
 #native-install { width: 100%; height: 360px; border: 0; }
+#native-install[data-progress] { height: 410px; }
+#report-text { width: 100%; padding: 10px; color: inherit; background: var(--paje-color-bg, #121212); border: 1px solid var(--border); border-radius: 8px; resize: vertical; }

@@ -36,7 +36,7 @@
         <div id="content"></div>
         <footer class="actions">
           <button type="button" id="back" hidden>Voltar</button>
-          <button type="button" id="report" hidden>Baixar relatório</button>
+          <a class="button" id="report" download="tribo-nvidia-instalacao.txt" hidden>Baixar relatório</a>
           <button type="button" class="primary" id="next" disabled>Verificar versão</button>
         </footer>
       </div>
@@ -84,8 +84,8 @@
   </template>
 
   <template id="authorize">
-    <h2 tabindex="-1">Licença e instalação</h2>
-    <p>Confira a licença e autorize a instalação no painel da Loja. A ativação do módulo gráfico será feita separadamente.</p>
+    <h2 id="installation-heading" tabindex="-1">Licença e instalação</h2>
+    <p id="installation-guide">Confira a licença e autorize a instalação no painel da Loja. A ativação do módulo gráfico será feita separadamente.</p>
     <p id="store-status" role="status">Conectando à Loja…</p>
     <iframe id="native-install" title="Autorização de instalação pela Loja" hidden></iframe>
   </template>
@@ -95,6 +95,8 @@
     <p data-value="installation-result"></p>
     <dl class="summary"><div><dt>Versão instalada</dt><dd data-value="installed-version"></dd></div></dl>
     <ul class="results"></ul>
+    <label for="report-text">Relatório e log</label>
+    <textarea id="report-text" readonly spellcheck="false" rows="12"></textarea>
   </template>
 </body>
 </html>
