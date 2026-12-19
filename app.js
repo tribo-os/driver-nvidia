@@ -1,7 +1,7 @@
 import {apiUrl, desktopOrigin} from '/paje-ui/js/core/TriboOrigin.js';
 
 const appApi = '/api/apps/tribo-os--49ac9598b37e49078cd6efa29666c223/';
-const titles = ['hardware', 'checks', 'plan', 'authorize', 'result'];
+const titles = ['hardware', 'checks', 'plan', 'authorize', 'progress', 'result'];
 const storeOrigin = desktopOrigin();
 const componentNames = {nvidia: 'Driver NVIDIA', 'port:nvidia-settings': 'NVIDIA Settings'};
 const states = {
@@ -14,6 +14,8 @@ const content = document.getElementById('content');
 const back = document.getElementById('back');
 const next = document.getElementById('next');
 const report = document.getElementById('report');
+const nativePanel = document.getElementById('native-panel');
+const frame = document.getElementById('native-install');
 
 let step = 0;
 let furthest = 0;
@@ -147,35 +149,40 @@ async function detect() {
 }
 
 window.addEventListener('message', event => {
-  const frame = document.getElementById('native-install');
-  if (step !== 3 || !frame || event.source !== frame.contentWindow || event.origin !== storeOrigin
+  if ((step !== 3 && step !== 4) || event.source !== frame.contentWindow || event.origin !== storeOrigin
       || event.data?.type !== 'tribo:nvidia-install') return;
 
   const state = event.data.state;
   if (state === 'ready' && !storeReady) {
-    storeReady = true;
     clearTimeout(connectionTimer);
+    if (event.data.progress !== true) {
+      document.getElementById('store-status').textContent = 'Atualize a Loja para a versão 0.1.16 ou mais recente para acompanhar a instalação.';
+      return;
+    }
+    storeReady = true;
     document.getElementById('store-status').hidden = true;
-    frame.hidden = false;
+    nativePanel.hidden = false;
     frame.contentWindow.postMessage({
       type: 'tribo:nvidia-selection', components: packageSelection(),
       theme: document.documentElement.dataset.theme,
     }, storeOrigin);
   } else if (state === 'busy' || state === 'idle' || state === 'progress') {
     installing = state !== 'idle';
+    if (state === 'progress' && step === 3) {
+      step = 4;
+      render(true, true);
+    } else if (state === 'idle' && step === 4) {
+      step = 3;
+      render(false, true);
+    }
     back.disabled = installing;
     steps.forEach((button, index) => { button.disabled = installing || index > furthest; });
-    if (state === 'progress') {
-      document.getElementById('installation-heading').textContent = 'Progresso da instalação';
-      document.getElementById('installation-guide').hidden = true;
-      frame.dataset.progress = '';
-    }
   } else if (installing && Object.hasOwn(states, state)) {
     installing = false;
     const log = event.data.log;
     installation = {state, packages: packageSelection(), actualVersion: null,
       log: typeof log === 'string' ? log.slice(-20000) : ''};
-    goTo(4);
+    goTo(5);
     if (state === 'pronto') readInstalledVersion(installation);
   }
 });
@@ -187,7 +194,7 @@ async function readInstalledVersion(outcome) {
     });
     if (!response.ok) return;
     outcome.actualVersion = (await response.json()).version;
-    if (outcome === installation && step === 4) {
+    if (outcome === installation && step === 5) {
       setValue('installed-version', installedVersion());
       renderReport();
     }
@@ -198,7 +205,7 @@ async function readInstalledVersion(outcome) {
 
 const installedVersion = () => installation?.actualVersion || 'Sem versão confirmada pelo pkg';
 
-function render(focusHeading = true) {
+function render(focusHeading = true, keepStore = false) {
   clearTimeout(connectionTimer);
   content.replaceChildren(document.getElementById(titles[step]).content.cloneNode(true));
   steps.forEach((button, index) => {
@@ -206,13 +213,16 @@ function render(focusHeading = true) {
     if (index === step) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   });
-  back.hidden = step === 0;
+  back.hidden = step === 0 || step === 4;
   back.disabled = installing;
-  report.hidden = step !== 4;
+  report.hidden = step !== 5;
   next.hidden = step >= 3;
   next.disabled = false;
   next.textContent = ['Verificar versão', 'Escolher componentes', 'Revisar licença'][step] || '';
-  if (step !== 4) report.removeAttribute('href');
+  if (step !== 5) report.removeAttribute('href');
+  nativePanel.hidden = !keepStore || (step !== 3 && step !== 4);
+  frame.toggleAttribute('data-progress', step === 4);
+  steps[4].disabled = true;
 
   if (step === 0) {
     document.getElementById('detect').onclick = detect;
@@ -250,10 +260,15 @@ function render(focusHeading = true) {
       steps[3].disabled = steps[4].disabled = true;
     };
   } else if (step === 3) {
+    if (keepStore) {
+      document.getElementById('store-status').hidden = true;
+      if (focusHeading) content.querySelector('h2').focus();
+      return;
+    }
     storeReady = false;
     installation = null;
     furthest = 3;
-    steps[4].disabled = true;
+    steps[5].disabled = true;
     if (!mainDriver()) {
       document.getElementById('store-status').textContent = 'A lista da NVIDIA ainda não confirmou o ramo principal para esta placa.';
       document.getElementById('installation-guide').hidden = true;
@@ -265,12 +280,12 @@ function render(focusHeading = true) {
       if (focusHeading) content.querySelector('h2').focus();
       return;
     }
-    document.getElementById('native-install').src = storeOrigin + '/loja/nvidia-install.html';
+    frame.src = storeOrigin + '/loja/nvidia-install.html';
     connectionTimer = setTimeout(() => {
       document.getElementById('store-status').textContent =
-        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.15 ou mais recente.';
+        'O painel de instalação não respondeu. Confira se a Loja está na versão 0.1.16 ou mais recente.';
     }, 6000);
-  } else {
+  } else if (step === 5) {
     setValue('installation-result', states[installation.state]);
     setValue('installed-version', installedVersion());
     renderRows([
@@ -284,7 +299,7 @@ function render(focusHeading = true) {
 }
 
 function goTo(target) {
-  if (installing || (target > 0 && !gpu()) || (target === 4 && !installation)) return;
+  if (installing || target === 4 || (target > 0 && !gpu()) || (target === 5 && !installation)) return;
   step = target;
   furthest = Math.max(furthest, step);
   render();
@@ -293,7 +308,7 @@ function goTo(target) {
 for (const [index, button] of steps.entries()) {
   button.addEventListener('click', () => goTo(index));
 }
-back.addEventListener('click', () => goTo(step - 1));
+back.addEventListener('click', () => goTo(step === 5 ? 2 : step - 1));
 next.addEventListener('click', () => goTo(step + 1));
 function renderReport() {
   const text = [

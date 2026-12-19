@@ -28,12 +28,16 @@
           <li><button type="button" data-step="1" disabled>Verificações</button></li>
           <li><button type="button" data-step="2" disabled>Componentes</button></li>
           <li><button type="button" data-step="3" disabled>Licença e instalação</button></li>
-          <li><button type="button" data-step="4" disabled>Relatório</button></li>
+          <li><button type="button" data-step="4" disabled>Progresso</button></li>
+          <li><button type="button" data-step="5" disabled>Relatório</button></li>
         </ol>
       </nav>
 
       <div class="workspace">
         <div id="content"></div>
+        <div id="native-panel" hidden>
+          <iframe id="native-install" title="Painel de instalação pela Loja"></iframe>
+        </div>
         <footer class="actions">
           <button type="button" id="back" hidden>Voltar</button>
           <a class="button" id="report" download="tribo-nvidia-instalacao.txt" hidden>Baixar relatório</a>
@@ -91,7 +95,10 @@
       <p><a href="https://www.nvidia.com/en-us/drivers/nvidia-license/" target="_blank" rel="noopener noreferrer">Ler a licença do driver NVIDIA</a></p>
       <button type="button" id="retry-hardware">Consultar compatibilidade novamente</button>
     </div>
-    <iframe id="native-install" title="Autorização de instalação pela Loja" hidden></iframe>
+  </template>
+
+  <template id="progress">
+    <h2 tabindex="-1">Progresso da instalação</h2>
   </template>
 
   <template id="result">
